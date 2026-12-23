@@ -1,7 +1,12 @@
 import { defineConfig } from 'vite';
 import laravel from 'laravel-vite-plugin';
-import { bunny } from 'laravel-vite-plugin/fonts';
+import { local } from 'laravel-vite-plugin/fonts';
 import tailwindcss from '@tailwindcss/vite';
+
+const instrumentSans = (weight) => [
+    `resources/fonts/instrument-sans/instrument-sans-${weight}.woff2`,
+    `resources/fonts/instrument-sans/instrument-sans-${weight}.woff`,
+];
 
 export default defineConfig({
     plugins: [
@@ -9,8 +14,13 @@ export default defineConfig({
             input: ['resources/css/app.css', 'resources/js/app.js'],
             refresh: true,
             fonts: [
-                bunny('Instrument Sans', {
-                    weights: [400, 500, 600],
+                local('Instrument Sans', {
+                    variants: [400, 500, 600].map((weight) => ({
+                        src: instrumentSans(weight),
+                        weight,
+                        style: 'normal',
+                    })),
+                    optimizedFallbacks: false,
                 }),
             ],
         }),
