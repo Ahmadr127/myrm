@@ -1,0 +1,1 @@
+import './medical-record-search';
