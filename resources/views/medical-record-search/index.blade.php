@@ -4,180 +4,198 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
 
-        <title>Cari No. RM - {{ config('app.name', 'Laravel') }}</title>
+        <title>Verifikasi Data - RS AZRA Bogor</title>
+
+        <link rel="icon" type="image/svg+xml" href="{{ asset('images/azra-icon.svg') }}">
 
         @fonts
 
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
-    <body class="min-h-screen bg-[#FDFDFC] text-[#1b1b18] antialiased dark:bg-[#0a0a0a] dark:text-[#EDEDEC]">
-        <div class="mx-auto flex min-h-screen w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:px-6 lg:py-12">
-            <header class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                <div>
-                    <p class="mb-2 text-xs font-semibold tracking-wider text-[#f53003] uppercase dark:text-[#FF4433]">
-                        Pencarian Pasien
-                    </p>
-                    <h1 class="text-2xl font-semibold tracking-tight sm:text-3xl">
-                        Cari No. Rekam Medis
-                    </h1>
-                    <p class="mt-2 text-sm leading-6 text-[#706f6c] dark:text-[#A1A09A]">
-                        Pilih nama pasien dan masukkan tanggal lahir untuk menemukan nomor rekam medis (No. RM).
-                    </p>
-                </div>
-
-                <a
-                    href="{{ route('home') }}"
-                    class="inline-flex shrink-0 items-center justify-center gap-2 rounded-sm border border-[#19140035] px-4 py-2 text-sm font-medium transition hover:border-[#1915014a] dark:border-[#3E3E3A] dark:hover:border-[#62605b]"
-                >
-                    <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                        <path d="M12.5 15L7.5 10L12.5 5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
-                    </svg>
-                    Kembali
+    <body class="flex min-h-screen flex-col bg-page font-sans text-slate-900 antialiased">
+        <header class="w-full bg-white">
+            <div class="flex h-16 items-center px-4 sm:h-[72px] sm:px-8">
+                <a href="{{ route('home') }}" class="inline-flex items-center" aria-label="RS AZRA Bogor">
+                    <img
+                        src="{{ asset('images/azra-logo.png') }}"
+                        alt="RS AZRA Bogor"
+                        width="945"
+                        height="422"
+                        class="h-10 w-auto sm:h-11"
+                    >
                 </a>
-            </header>
+            </div>
 
-            <main class="rounded-2xl border border-[#e3e3e0] bg-white p-5 shadow-sm sm:p-8 dark:border-[#3E3E3A] dark:bg-[#161615]">
+            <div class="flex h-[3px] w-full" aria-hidden="true">
+                <span class="h-full flex-1 bg-azra-teal"></span>
+                <span class="h-full flex-[2] bg-azra"></span>
+                <span class="h-full flex-1 bg-azra-light"></span>
+            </div>
+        </header>
+
+        <main class="flex flex-1 flex-col items-center justify-center px-4 py-8 sm:px-6 sm:py-10">
+            <section
+                class="w-full max-w-[440px] rounded-xl bg-white p-6 shadow-[0_8px_28px_rgba(34,72,112,0.10)] sm:p-8"
+                aria-labelledby="verification-title"
+            >
+                <h1 id="verification-title" class="text-center text-xl font-semibold text-slate-900 sm:text-[22px]">
+                    Verifikasi Data
+                </h1>
+
                 <form
                     id="medical-record-search-form"
                     method="GET"
-                    action="{{ route('medical-record-search.index') }}"
-                    class="flex flex-col gap-5"
+                    action="{{ route('home') }}"
+                    class="mt-6 flex flex-col gap-4"
                     novalidate
                     data-patient-url="{{ $patientNamesUrl }}"
                 >
                     <input type="hidden" name="search" value="1">
 
-                    <div class="grid gap-5 sm:grid-cols-2">
-                        <div class="flex flex-col gap-1.5" data-patient-select>
-                            <label for="patient-name" class="text-sm font-medium">
-                                Nama Pasien
-                            </label>
+                    <div class="flex flex-col gap-1.5" data-patient-select>
+                        <label for="patient-name" class="text-sm font-medium text-slate-700">
+                            Nama Pasien
+                        </label>
 
-                            <div class="relative">
-                                <input
-                                    id="patient-name"
-                                    type="text"
-                                    value="{{ $name }}"
-                                    placeholder="Ketik nama pasien..."
-                                    autocomplete="off"
-                                    spellcheck="false"
-                                    role="combobox"
-                                    aria-autocomplete="list"
-                                    aria-expanded="false"
-                                    aria-controls="patient-name-listbox"
-                                    aria-haspopup="listbox"
-                                    class="w-full rounded-lg border border-[#d4d4d0] bg-white px-3 py-2.5 pr-10 text-sm outline-none transition focus:border-[#f53003] focus:ring-2 focus:ring-[#f53003]/20 dark:border-[#3E3E3A] dark:bg-[#1D1D1B]"
-                                    data-patient-search
-                                >
-
-                                <input type="hidden" name="name" value="{{ $name }}" data-patient-value>
-
-                                <button
-                                    type="button"
-                                    class="absolute inset-y-0 right-0 inline-flex items-center px-3 text-lg leading-none text-[#706f6c] transition hover:text-[#1b1b18] dark:text-[#A1A09A] dark:hover:text-white"
-                                    aria-label="Hapus nama pasien"
-                                    data-patient-clear
-                                    hidden
-                                >
-                                    &times;
-                                </button>
-
-                                <ul
-                                    id="patient-name-listbox"
-                                    role="listbox"
-                                    aria-label="Daftar nama pasien"
-                                    class="absolute z-20 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-[#e3e3e0] bg-white py-1 shadow-lg dark:border-[#3E3E3A] dark:bg-[#1D1D1B]"
-                                    data-patient-listbox
-                                    hidden
-                                ></ul>
-                            </div>
-
-                            <p class="text-xs leading-5 text-[#706f6c] dark:text-[#A1A09A]" data-patient-hint>
-                                Ketik sebagian nama pasien, lalu pilih dari daftar.
-                            </p>
-                        </div>
-
-                        <div class="flex flex-col gap-1.5">
-                            <label for="date-birth" class="text-sm font-medium">
-                                Tanggal Lahir
-                            </label>
-
+                        <div class="relative">
                             <input
-                                id="date-birth"
-                                type="date"
-                                name="date_birth"
-                                value="{{ $dateOfBirth }}"
-                                required
-                                class="w-full rounded-lg border border-[#d4d4d0] bg-white px-3 py-2.5 text-sm outline-none transition focus:border-[#f53003] focus:ring-2 focus:ring-[#f53003]/20 dark:border-[#3E3E3A] dark:bg-[#1D1D1B] dark:[color-scheme:dark]"
-                                data-date-birth
+                                id="patient-name"
+                                type="text"
+                                value="{{ $name }}"
+                                placeholder="Ketik nama pasien..."
+                                autocomplete="off"
+                                spellcheck="false"
+                                role="combobox"
+                                aria-autocomplete="list"
+                                aria-expanded="false"
+                                aria-controls="patient-name-listbox"
+                                aria-haspopup="listbox"
+                                aria-describedby="patient-name-help"
+                                class="block h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 pr-10 text-sm text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition outline-none placeholder:text-slate-400 focus:border-accent focus:ring-2 focus:ring-accent/20"
+                                data-patient-search
                             >
 
-                            <p class="text-xs leading-5 text-[#706f6c] dark:text-[#A1A09A]">
-                                Tanggal lahir digunakan untuk mencocokkan identitas pasien.
-                            </p>
+                            <input type="hidden" name="name" value="{{ $name }}" data-patient-value>
+
+                            <button
+                                type="button"
+                                class="absolute inset-y-0 right-0 inline-flex items-center px-3.5 text-lg leading-none text-slate-400 transition hover:text-slate-700"
+                                aria-label="Hapus nama pasien"
+                                data-patient-clear
+                                hidden
+                            >
+                                &times;
+                            </button>
+
+                            <ul
+                                id="patient-name-listbox"
+                                role="listbox"
+                                aria-label="Daftar nama pasien"
+                                class="absolute z-20 mt-1.5 max-h-64 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg shadow-slate-900/10"
+                                data-patient-listbox
+                                hidden
+                            ></ul>
                         </div>
+
+                        <p id="patient-name-help" class="text-xs leading-5 text-slate-500" data-patient-hint>
+                            Ketik sebagian nama pasien, lalu pilih dari daftar.
+                        </p>
                     </div>
 
-                    <div class="flex flex-wrap items-center gap-3">
-                        <button
-                            type="submit"
-                            class="inline-flex items-center justify-center gap-2 rounded-lg border border-black bg-[#1b1b18] px-5 py-2.5 text-sm font-medium text-white transition hover:bg-black focus:outline-none focus:ring-2 focus:ring-[#f53003]/30 dark:border-[#eeeeec] dark:bg-[#eeeeec] dark:text-[#1C1C1A] dark:hover:bg-white"
-                        >
-                            <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                                <circle cx="9" cy="9" r="5.5" stroke="currentColor" stroke-width="1.75" />
-                                <path d="M13.5 13.5L17 17" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
-                            </svg>
-                            Cari
-                        </button>
+                    <div class="flex flex-col gap-1.5">
+                        <label for="date-birth" class="text-sm font-medium text-slate-700">
+                            Tanggal Lahir
+                        </label>
 
-                        @if ($hasSearched || $searchError || $name !== '' || $dateOfBirth !== '')
-                            <a
-                                href="{{ route('medical-record-search.index') }}"
-                                class="inline-flex items-center justify-center rounded-lg border border-[#d4d4d0] px-4 py-2.5 text-sm font-medium transition hover:border-[#1915014a] hover:bg-[#FDFDFC] dark:border-[#3E3E3A] dark:hover:border-[#62605b] dark:hover:bg-[#1D1D1B]"
+                        <input
+                            id="date-birth"
+                            type="date"
+                            name="date_birth"
+                            value="{{ $dateOfBirth }}"
+                            required
+                            aria-describedby="date-birth-help"
+                            class="block h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 text-sm text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition outline-none focus:border-accent focus:ring-2 focus:ring-accent/20"
+                            data-date-birth
+                        >
+
+                        <p id="date-birth-help" class="text-xs leading-5 text-slate-500">
+                            Masukkan tanggal lahir sesuai data pasien.
+                        </p>
+                    </div>
+
+                    @if ($searchError)
+                        <div role="alert" class="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm leading-5 text-red-700">
+                            {{ $searchError }}
+                        </div>
+                    @endif
+
+                    <div class="flex flex-col gap-2">
+                        <div class="flex items-center gap-2">
+                            <button
+                                type="submit"
+                                class="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-accent px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-accent-dark focus:outline-none focus:ring-4 focus:ring-accent/25"
                             >
-                                Reset
-                            </a>
-                        @endif
+                                <svg class="h-[18px] w-[18px]" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                                    <circle cx="9" cy="9" r="5.5" stroke="currentColor" stroke-width="1.8" />
+                                    <path d="M13.5 13.5L17 17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                                </svg>
+                                Cari Data
+                            </button>
+
+                            @if ($hasSearched || $searchError || $name !== '' || $dateOfBirth !== '')
+                                <a
+                                    href="{{ route('home') }}"
+                                    aria-label="Reset filter"
+                                    title="Reset filter"
+                                    data-reset-filter
+                                    class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-accent/30 bg-white text-accent-dark transition hover:bg-[#fff7f0] focus:outline-none focus:ring-4 focus:ring-accent/25"
+                                >
+                                    <svg class="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                        <path d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                                    </svg>
+                                </a>
+                            @endif
+                        </div>
+
+                        <p class="text-center text-xs leading-5 text-slate-500">
+                            Pastikan nama dan tanggal lahir sudah benar.
+                        </p>
                     </div>
                 </form>
 
-                <section class="mt-8 border-t border-[#e3e3e0] pt-6 dark:border-[#3E3E3A]" aria-live="polite" aria-label="Hasil pencarian">
-                    @if ($searchError)
-                        <div role="alert" class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200">
-                            {{ $searchError }}
-                        </div>
-                    @elseif ($hasSearched)
+                @if ($hasSearched && ! $searchError)
+                    <div class="mt-6 border-t border-slate-200 pt-5" aria-live="polite">
                         @if ($patients->isEmpty())
-                            <div role="status" class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
+                            <p role="status" class="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm text-amber-800">
                                 Data pasien tidak ditemukan.
-                            </div>
+                            </p>
                         @else
-                            <div class="mb-4 flex items-center justify-between gap-4">
-                                <h2 class="text-base font-semibold">
+                            <div class="flex items-baseline justify-between gap-3">
+                                <h2 class="text-sm font-semibold text-slate-900">
                                     Hasil Pencarian
                                 </h2>
-                                <span class="text-xs text-[#706f6c] dark:text-[#A1A09A]">
+                                <p class="text-xs text-slate-500">
                                     {{ $patients->count() }} data ditemukan
-                                </span>
+                                </p>
                             </div>
 
-                            <div class="overflow-x-auto rounded-lg border border-[#e3e3e0] dark:border-[#3E3E3A]">
+                            <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200">
                                 <table class="w-full text-left text-sm">
-                                    <thead class="bg-[#FDFDFC] text-xs tracking-wider text-[#706f6c] uppercase dark:bg-[#1D1D1B] dark:text-[#A1A09A]">
+                                    <thead class="bg-[#f4f8fc] text-xs text-slate-600">
                                         <tr>
-                                            <th scope="col" class="px-4 py-3 font-medium">Nama Pasien</th>
-                                            <th scope="col" class="px-4 py-3 font-medium">Tanggal Lahir</th>
-                                            <th scope="col" class="px-4 py-3 font-medium">No. RM</th>
+                                            <th scope="col" class="px-3 py-2.5 font-semibold">Nama Pasien</th>
+                                            <th scope="col" class="px-3 py-2.5 font-semibold">Tanggal Lahir</th>
+                                            <th scope="col" class="px-3 py-2.5 font-semibold">No. RM</th>
                                         </tr>
                                     </thead>
-                                    <tbody class="divide-y divide-[#e3e3e0] dark:divide-[#3E3E3A]">
+                                    <tbody class="divide-y divide-slate-200">
                                         @foreach ($patients as $patient)
                                             <tr data-pid="{{ $patient->pid }}">
-                                                <td class="px-4 py-3 font-medium">{{ $patient->name_real }}</td>
-                                                <td class="px-4 py-3">
+                                                <td class="px-3 py-2.5 font-medium text-slate-900">{{ $patient->name_real }}</td>
+                                                <td class="px-3 py-2.5 whitespace-nowrap text-slate-600">
                                                     {{ $patient->date_birth ? \Illuminate\Support\Carbon::parse($patient->date_birth)->format('d-m-Y') : '-' }}
                                                 </td>
-                                                <td class="px-4 py-3 font-mono font-semibold">
+                                                <td class="px-3 py-2.5 whitespace-nowrap font-mono text-sm font-semibold text-slate-900">
                                                     {{ filled($patient->old_rm) ? $patient->old_rm : '-' }}
                                                 </td>
                                             </tr>
@@ -186,13 +204,9 @@
                                 </table>
                             </div>
                         @endif
-                    @else
-                        <p class="text-sm text-[#706f6c] dark:text-[#A1A09A]">
-                            Hasil pencarian akan muncul di sini.
-                        </p>
-                    @endif
-                </section>
-            </main>
-        </div>
+                    </div>
+                @endif
+            </section>
+        </main>
     </body>
 </html>

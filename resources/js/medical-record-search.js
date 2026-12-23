@@ -2,9 +2,9 @@ const DEFAULT_HINT = 'Ketik sebagian nama pasien, lalu pilih dari daftar.';
 const SELECTED_HINT = 'Nama pasien dipilih. Masukkan tanggal lahir untuk mencocokkan identitas pasien.';
 const REQUIRED_HINT = 'Silakan pilih nama pasien dari daftar.';
 
-const HINT_CLASSES = ['text-xs', 'leading-5', 'text-[#706f6c]', 'dark:text-[#A1A09A]'];
-const HINT_ERROR_CLASSES = ['text-xs', 'leading-5', 'text-red-600', 'dark:text-red-400'];
-const ACTIVE_OPTION_CLASSES = ['bg-[#fff2f2]', 'dark:bg-[#2a1210]'];
+const HINT_CLASSES = ['text-xs', 'leading-5', 'text-slate-500'];
+const HINT_ERROR_CLASSES = ['text-xs', 'leading-5', 'text-red-600'];
+const ACTIVE_OPTION_CLASSES = ['bg-[#fff4eb]', 'text-slate-900'];
 
 function initMedicalRecordSearch() {
     const form = document.getElementById('medical-record-search-form');
@@ -57,7 +57,7 @@ function initMedicalRecordSearch() {
 
     const renderMessage = (message) => {
         const item = document.createElement('li');
-        item.className = 'px-3 py-2 text-sm text-[#706f6c] dark:text-[#A1A09A]';
+        item.className = 'px-3 py-2 text-sm text-slate-500';
         item.textContent = message;
 
         listbox.replaceChildren(item);
@@ -110,7 +110,7 @@ function initMedicalRecordSearch() {
             option.id = `patient-option-${index}`;
             option.setAttribute('role', 'option');
             option.setAttribute('aria-selected', 'false');
-            option.className = 'cursor-pointer px-3 py-2 text-sm';
+            option.className = 'cursor-pointer px-3.5 py-2 text-sm text-slate-700 transition-colors';
             option.textContent = name;
             option.addEventListener('mouseenter', () => {
                 activeIndex = index;
