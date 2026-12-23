@@ -67,11 +67,23 @@ class MedicalRecordSearchController extends Controller
 
     public function patients(Request $request): JsonResponse
     {
-        $search = $request->query('q');
-        $search = is_string($search) ? trim($search) : '';
+        $validated = $request->validate(
+            [
+                'q' => ['nullable', 'string', 'max:255'],
+                'date_birth' => ['required', 'date_format:Y-m-d'],
+            ],
+            [
+                'q.string' => 'Kata kunci nama pasien tidak valid.',
+                'q.max' => 'Kata kunci nama pasien terlalu panjang.',
+                'date_birth.required' => 'Tanggal lahir wajib diisi.',
+                'date_birth.date_format' => 'Format tanggal lahir tidak valid.',
+            ],
+        );
+
+        $search = trim($validated['q'] ?? '');
 
         try {
-            $names = $this->medicalRecordSearch->suggestNames($search);
+            $names = $this->medicalRecordSearch->suggestNames($search, $validated['date_birth']);
         } catch (QueryException $exception) {
             report($exception);
 

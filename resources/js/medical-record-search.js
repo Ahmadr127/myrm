@@ -1,5 +1,6 @@
 const DEFAULT_HINT = 'Ketik sebagian nama pasien, lalu pilih dari daftar.';
-const SELECTED_HINT = 'Nama pasien dipilih. Masukkan tanggal lahir untuk mencocokkan identitas pasien.';
+const WAITING_DATE_HINT = 'Masukkan tanggal lahir terlebih dahulu untuk mencari nama pasien.';
+const SELECTED_HINT = 'Nama pasien dipilih. Klik Cari Data untuk menampilkan PID.';
 const REQUIRED_HINT = 'Silakan pilih nama pasien dari daftar.';
 
 const HINT_CLASSES = ['text-xs', 'leading-5', 'text-slate-500'];
@@ -22,7 +23,7 @@ function initMedicalRecordSearch() {
     const dateInput = form.querySelector('[data-date-birth]');
     const endpoint = form.dataset.patientUrl;
 
-    if (!select || !searchInput || !valueInput || !listbox || !hint || !endpoint) {
+    if (!select || !searchInput || !valueInput || !listbox || !hint || !dateInput || !endpoint) {
         return;
     }
 
@@ -30,6 +31,8 @@ function initMedicalRecordSearch() {
     let activeIndex = -1;
     let debounceTimer = null;
     let controller = null;
+
+    const hasDateOfBirth = () => dateInput.value !== '';
 
     const setHint = (message, isError = false) => {
         hint.textContent = message;
@@ -39,7 +42,7 @@ function initMedicalRecordSearch() {
 
     const updateClearButton = () => {
         if (clearButton) {
-            clearButton.hidden = searchInput.value === '';
+            clearButton.hidden = searchInput.disabled || searchInput.value === '';
         }
     };
 
@@ -92,12 +95,11 @@ function initMedicalRecordSearch() {
         closeList();
         updateClearButton();
         setHint(SELECTED_HINT);
-        dateInput?.focus();
     };
 
     const renderResults = () => {
         if (results.length === 0) {
-            renderMessage('Nama pasien tidak ditemukan.');
+            renderMessage('Nama pasien tidak ditemukan pada tanggal lahir tersebut.');
 
             return;
         }
@@ -126,9 +128,7 @@ function initMedicalRecordSearch() {
     };
 
     const fetchNames = async (query) => {
-        const trimmedQuery = query.trim();
-
-        if (trimmedQuery === '') {
+        if (!hasDateOfBirth()) {
             results = [];
             closeList();
 
@@ -145,7 +145,11 @@ function initMedicalRecordSearch() {
         openList();
 
         try {
-            const response = await fetch(`${endpoint}?q=${encodeURIComponent(trimmedQuery)}`, {
+            const params = new URLSearchParams({
+                q: query.trim(),
+                date_birth: dateInput.value,
+            });
+            const response = await fetch(`${endpoint}?${params.toString()}`, {
                 headers: { Accept: 'application/json' },
                 signal: currentController.signal,
             });
@@ -175,6 +179,32 @@ function initMedicalRecordSearch() {
         }
     };
 
+    const resetPatientSelection = () => {
+        controller?.abort();
+        window.clearTimeout(debounceTimer);
+        searchInput.value = '';
+        valueInput.value = '';
+        results = [];
+        activeIndex = -1;
+
+        closeList();
+        updateClearButton();
+    };
+
+    dateInput.addEventListener('input', () => {
+        resetPatientSelection();
+
+        if (hasDateOfBirth()) {
+            searchInput.disabled = false;
+            setHint(DEFAULT_HINT);
+        } else {
+            searchInput.disabled = true;
+            setHint(WAITING_DATE_HINT);
+        }
+
+        updateClearButton();
+    });
+
     searchInput.addEventListener('input', () => {
         valueInput.value = '';
         updateClearButton();
@@ -182,7 +212,7 @@ function initMedicalRecordSearch() {
 
         window.clearTimeout(debounceTimer);
 
-        if (searchInput.value.trim() === '') {
+        if (searchInput.value.trim() === '' || !hasDateOfBirth()) {
             controller?.abort();
             results = [];
             closeList();
@@ -195,7 +225,13 @@ function initMedicalRecordSearch() {
     });
 
     searchInput.addEventListener('focus', () => {
-        if (searchInput.value.trim() === '' || valueInput.value !== '') {
+        if (!hasDateOfBirth()) {
+            setHint(WAITING_DATE_HINT);
+
+            return;
+        }
+
+        if (valueInput.value !== '') {
             return;
         }
 
@@ -207,7 +243,7 @@ function initMedicalRecordSearch() {
     searchInput.addEventListener('keydown', (event) => {
         if (event.key === 'ArrowDown') {
             if (results.length === 0) {
-                if (searchInput.value.trim() !== '' && valueInput.value === '') {
+                if (hasDateOfBirth() && valueInput.value === '' && listbox.hidden) {
                     fetchNames(searchInput.value);
                 }
 
@@ -249,14 +285,7 @@ function initMedicalRecordSearch() {
     });
 
     clearButton?.addEventListener('click', () => {
-        controller?.abort();
-        window.clearTimeout(debounceTimer);
-        searchInput.value = '';
-        valueInput.value = '';
-        results = [];
-
-        closeList();
-        updateClearButton();
+        resetPatientSelection();
         setHint(DEFAULT_HINT);
         searchInput.focus();
     });
@@ -268,22 +297,25 @@ function initMedicalRecordSearch() {
     });
 
     form.addEventListener('submit', (event) => {
+        if (!hasDateOfBirth()) {
+            event.preventDefault();
+            closeList();
+            dateInput.focus();
+            dateInput.reportValidity();
+
+            return;
+        }
+
         if (valueInput.value.trim() === '') {
             event.preventDefault();
             closeList();
             setHint(REQUIRED_HINT, true);
             searchInput.focus();
-
-            return;
-        }
-
-        if (dateInput && dateInput.value === '') {
-            event.preventDefault();
-            dateInput.reportValidity();
-            dateInput.focus();
         }
     });
 
+    searchInput.disabled = !hasDateOfBirth();
+    setHint(hasDateOfBirth() ? (valueInput.value !== '' ? SELECTED_HINT : DEFAULT_HINT) : WAITING_DATE_HINT);
     updateClearButton();
 }
 

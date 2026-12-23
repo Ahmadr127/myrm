@@ -52,6 +52,27 @@
                 >
                     <input type="hidden" name="search" value="1">
 
+                    <div class="flex flex-col gap-1.5">
+                        <label for="date-birth" class="text-sm font-medium text-slate-700">
+                            Tanggal Lahir
+                        </label>
+
+                        <input
+                            id="date-birth"
+                            type="date"
+                            name="date_birth"
+                            value="{{ $dateOfBirth }}"
+                            required
+                            aria-describedby="date-birth-help"
+                            class="block h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 text-sm text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition outline-none focus:border-accent focus:ring-2 focus:ring-accent/20"
+                            data-date-birth
+                        >
+
+                        <p id="date-birth-help" class="text-xs leading-5 text-slate-500">
+                            Masukkan tanggal lahir terlebih dahulu untuk menampilkan daftar nama pasien.
+                        </p>
+                    </div>
+
                     <div class="flex flex-col gap-1.5" data-patient-select>
                         <label for="patient-name" class="text-sm font-medium text-slate-700">
                             Nama Pasien
@@ -71,8 +92,9 @@
                                 aria-controls="patient-name-listbox"
                                 aria-haspopup="listbox"
                                 aria-describedby="patient-name-help"
-                                class="block h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 pr-10 text-sm text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition outline-none placeholder:text-slate-400 focus:border-accent focus:ring-2 focus:ring-accent/20"
+                                class="block h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 pr-10 text-sm text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition outline-none placeholder:text-slate-400 focus:border-accent focus:ring-2 focus:ring-accent/20 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
                                 data-patient-search
+                                @disabled($dateOfBirth === '')
                             >
 
                             <input type="hidden" name="name" value="{{ $name }}" data-patient-value>
@@ -98,28 +120,7 @@
                         </div>
 
                         <p id="patient-name-help" class="text-xs leading-5 text-slate-500" data-patient-hint>
-                            Ketik sebagian nama pasien, lalu pilih dari daftar.
-                        </p>
-                    </div>
-
-                    <div class="flex flex-col gap-1.5">
-                        <label for="date-birth" class="text-sm font-medium text-slate-700">
-                            Tanggal Lahir
-                        </label>
-
-                        <input
-                            id="date-birth"
-                            type="date"
-                            name="date_birth"
-                            value="{{ $dateOfBirth }}"
-                            required
-                            aria-describedby="date-birth-help"
-                            class="block h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 text-sm text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition outline-none focus:border-accent focus:ring-2 focus:ring-accent/20"
-                            data-date-birth
-                        >
-
-                        <p id="date-birth-help" class="text-xs leading-5 text-slate-500">
-                            Masukkan tanggal lahir sesuai data pasien.
+                            {{ $dateOfBirth === '' ? 'Masukkan tanggal lahir terlebih dahulu untuk mencari nama pasien.' : 'Ketik sebagian nama pasien, lalu pilih dari daftar.' }}
                         </p>
                     </div>
 
@@ -158,7 +159,7 @@
                         </div>
 
                         <p class="text-center text-xs leading-5 text-slate-500">
-                            Pastikan nama dan tanggal lahir sudah benar.
+                            Pastikan tanggal lahir dan nama sudah benar.
                         </p>
                     </div>
                 </form>
@@ -196,7 +197,7 @@
                                                     {{ $patient->date_birth ? \Illuminate\Support\Carbon::parse($patient->date_birth)->format('d-m-Y') : '-' }}
                                                 </td>
                                                 <td class="px-3 py-2.5 whitespace-nowrap font-mono text-sm font-semibold text-slate-900">
-                                                    {{ filled($patient->old_rm) ? $patient->old_rm : '-' }}
+                                                    {{ $patient->pid }}
                                                 </td>
                                             </tr>
                                         @endforeach

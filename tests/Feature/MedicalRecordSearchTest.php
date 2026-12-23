@@ -32,8 +32,9 @@ it('renders the verification form at the root url', function () {
         ->assertSee('name="date_birth"', false)
         ->assertSee('name="name"', false)
         ->assertSee('Cari Data')
+        ->assertSee('Masukkan tanggal lahir terlebih dahulu untuk mencari nama pasien.')
         ->assertSee('action="'.route('home').'"', false)
-        ->assertSeeInOrder(['for="patient-name"', 'for="date-birth"', 'type="submit"'], false)
+        ->assertSeeInOrder(['for="date-birth"', 'for="patient-name"', 'type="submit"'], false)
         ->assertDontSee('data-reset-filter', false);
 });
 
@@ -50,7 +51,7 @@ it('redirects the legacy medical record search url to the root page', function (
         ->assertRedirect(route('home'));
 });
 
-it('finds a patient by name and birth date and displays the medical record number', function () {
+it('finds a patient by name and birth date and displays the pid instead of the old medical record number', function () {
     insertPatientRecord(101, 'Budi Santoso', '1990-05-17', 'RM-0001', 'KeluargaBudi');
 
     $this->get(route('home', [
@@ -62,12 +63,15 @@ it('finds a patient by name and birth date and displays the medical record numbe
         ->assertSee('Hasil Pencarian')
         ->assertSee('Budi Santoso')
         ->assertSee('17-05-1990')
-        ->assertSee('RM-0001')
+        ->assertSee('PID')
+        ->assertSeeText('101')
         ->assertSee('data-pid="101"', false)
+        ->assertDontSee('No. RM')
+        ->assertDontSee('RM-0001')
         ->assertDontSee('KeluargaBudi');
 });
 
-it('uses the birth date to distinguish patients with the same name', function (string $dateOfBirth, string $expectedRm, string $otherRm) {
+it('uses the birth date to distinguish patients with the same name', function (string $dateOfBirth, int $expectedPid, int $otherPid) {
     insertPatientRecord(201, 'Siti Aminah', '1985-03-02', 'RM-A');
     insertPatientRecord(202, 'Siti Aminah', '1992-11-21', 'RM-B');
 
@@ -78,11 +82,13 @@ it('uses the birth date to distinguish patients with the same name', function (s
     ]))
         ->assertOk()
         ->assertSee('1 data ditemukan')
-        ->assertSee($expectedRm)
-        ->assertDontSee($otherRm);
+        ->assertSeeText((string) $expectedPid)
+        ->assertDontSeeText((string) $otherPid)
+        ->assertDontSee('RM-A')
+        ->assertDontSee('RM-B');
 })->with([
-    'first birth date' => ['1985-03-02', 'RM-A', 'RM-B'],
-    'second birth date' => ['1992-11-21', 'RM-B', 'RM-A'],
+    'first birth date' => ['1985-03-02', 201, 202],
+    'second birth date' => ['1992-11-21', 202, 201],
 ]);
 
 it('shows a not found message when no patient matches the name and birth date', function () {
@@ -159,25 +165,65 @@ it('does not treat the submitted patient name as sql', function () {
         ->assertDontSee('RM-0001');
 });
 
-it('returns distinct patient names that partially match name_real', function () {
+it('returns distinct patient names born on the given date that partially match name_real', function () {
     insertPatientRecord(401, 'Budi Santoso', '1990-05-17', 'RM-1');
     insertPatientRecord(402, 'Budi Santoso', '1995-01-10', 'RM-2');
-    insertPatientRecord(403, 'Budi Hartono', '1988-08-08', 'RM-3');
+    insertPatientRecord(403, 'Budi Hartono', '1990-05-17', 'RM-3');
     insertPatientRecord(404, 'Siti Aminah', '1990-05-17', 'RM-4', 'Budi');
+    insertPatientRecord(405, 'Budi Santoso', '1990-05-17', 'RM-5');
 
-    $this->getJson(route('medical-record-search.patients', ['q' => 'budi']))
+    $this->getJson(route('medical-record-search.patients', [
+        'q' => 'budi',
+        'date_birth' => '1990-05-17',
+    ]))
         ->assertOk()
         ->assertExactJson(['data' => ['Budi Hartono', 'Budi Santoso']]);
 
-    $this->getJson(route('medical-record-search.patients', ['q' => 'santoso']))
+    $this->getJson(route('medical-record-search.patients', [
+        'q' => 'santoso',
+        'date_birth' => '1990-05-17',
+    ]))
+        ->assertOk()
+        ->assertExactJson(['data' => ['Budi Santoso']]);
+
+    $this->getJson(route('medical-record-search.patients', [
+        'q' => 'budi',
+        'date_birth' => '1995-01-10',
+    ]))
         ->assertOk()
         ->assertExactJson(['data' => ['Budi Santoso']]);
 });
 
-it('treats wildcard characters in patient name searches literally', function (string $query) {
-    insertPatientRecord(405, 'Budi Santoso', '1990-05-17', 'RM-5');
+it('lists patient names born on the given date when no name keyword is provided', function () {
+    insertPatientRecord(411, 'Budi Santoso', '1990-05-17', 'RM-11');
+    insertPatientRecord(412, 'Ani Lestari', '1990-05-17', 'RM-12');
+    insertPatientRecord(413, 'Cici Amelia', '1990-05-18', 'RM-13');
 
-    $this->getJson(route('medical-record-search.patients', ['q' => $query]))
+    $this->getJson(route('medical-record-search.patients', ['date_birth' => '1990-05-17']))
+        ->assertOk()
+        ->assertExactJson(['data' => ['Ani Lestari', 'Budi Santoso']]);
+});
+
+it('requires a valid birth date when loading patient name suggestions', function () {
+    $this->getJson(route('medical-record-search.patients', ['q' => 'budi']))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('date_birth');
+
+    $this->getJson(route('medical-record-search.patients', [
+        'q' => 'budi',
+        'date_birth' => '17-05-1990',
+    ]))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('date_birth');
+});
+
+it('treats wildcard characters in patient name searches literally', function (string $query) {
+    insertPatientRecord(406, 'Budi Santoso', '1990-05-17', 'RM-6');
+
+    $this->getJson(route('medical-record-search.patients', [
+        'q' => $query,
+        'date_birth' => '1990-05-17',
+    ]))
         ->assertOk()
         ->assertExactJson(['data' => []]);
 })->with([
@@ -200,7 +246,10 @@ it('limits patient name suggestions to twenty results', function () {
 
     DB::table('public.person')->insert($rows);
 
-    $this->getJson(route('medical-record-search.patients', ['q' => 'pasien']))
+    $this->getJson(route('medical-record-search.patients', [
+        'q' => 'pasien',
+        'date_birth' => '1990-01-01',
+    ]))
         ->assertOk()
         ->assertJsonCount(20, 'data');
 });
@@ -219,9 +268,12 @@ it('only runs select queries while searching for patients', function () {
         'date_birth' => '1990-05-17',
     ]))
         ->assertOk()
-        ->assertSee('RM-0001');
+        ->assertSeeText('501');
 
-    $this->getJson(route('medical-record-search.patients', ['q' => 'budi']))
+    $this->getJson(route('medical-record-search.patients', [
+        'q' => 'budi',
+        'date_birth' => '1990-05-17',
+    ]))
         ->assertOk()
         ->assertExactJson(['data' => ['Budi Santoso']]);
 
@@ -252,7 +304,10 @@ it('returns 503 when patient name suggestions cannot be loaded', function () {
     Exceptions::fake();
     DB::statement('DROP TABLE public.person');
 
-    $this->getJson(route('medical-record-search.patients', ['q' => 'budi']))
+    $this->getJson(route('medical-record-search.patients', [
+        'q' => 'budi',
+        'date_birth' => '1990-05-17',
+    ]))
         ->assertServiceUnavailable()
         ->assertExactJson(['message' => 'Gagal memuat daftar nama pasien.']);
 
