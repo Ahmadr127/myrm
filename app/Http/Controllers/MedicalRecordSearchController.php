@@ -6,6 +6,7 @@ use App\Services\MedicalRecordSearch;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\View\View;
 
@@ -16,52 +17,67 @@ class MedicalRecordSearchController extends Controller
     public function index(Request $request): View
     {
         $name = $request->query('name');
-        $name = is_string($name) ? $name : '';
+        $name = is_string($name) ? trim($name) : '';
 
         $dateOfBirth = $request->query('date_birth');
         $dateOfBirth = is_string($dateOfBirth) ? trim($dateOfBirth) : '';
 
-        $searchAttempted = $request->boolean('search') || trim($name) !== '' || $dateOfBirth !== '';
-
-        $patients = collect();
-        $hasSearched = false;
-        $searchError = null;
-
-        if ($searchAttempted) {
-            $validator = Validator::make(
-                ['name' => $name, 'date_birth' => $dateOfBirth],
-                [
-                    'name' => ['required', 'string', 'max:255'],
-                    'date_birth' => ['required', 'date_format:Y-m-d'],
-                ],
-                [
-                    'name.required' => 'Nama pasien wajib dipilih.',
-                    'date_birth.required' => 'Tanggal lahir wajib diisi.',
-                    'date_birth.date_format' => 'Format tanggal lahir tidak valid.',
-                ],
-            );
-
-            if ($validator->fails()) {
-                $searchError = implode(' ', $validator->errors()->all());
-            } else {
-                $hasSearched = true;
-
-                try {
-                    $patients = $this->medicalRecordSearch->findByNameAndBirthDate($name, $dateOfBirth);
-                } catch (QueryException $exception) {
-                    report($exception);
-                    $searchError = 'Terjadi kesalahan saat mengakses data pasien. Silakan coba lagi.';
-                }
-            }
-        }
-
         return view('medical-record-search.index', [
             'name' => $name,
             'dateOfBirth' => $dateOfBirth,
-            'patients' => $patients,
-            'hasSearched' => $hasSearched,
-            'searchError' => $searchError,
+            'hasFilters' => $name !== '' || $dateOfBirth !== '',
             'patientNamesUrl' => route('medical-record-search.patients'),
+        ]);
+    }
+
+    public function results(Request $request): View
+    {
+        $name = $request->query('name');
+        $name = is_string($name) ? trim($name) : '';
+
+        $dateOfBirth = $request->query('date_birth');
+        $dateOfBirth = is_string($dateOfBirth) ? trim($dateOfBirth) : '';
+
+        $validator = Validator::make(
+            ['name' => $name, 'date_birth' => $dateOfBirth],
+            [
+                'name' => ['required', 'string', 'max:255'],
+                'date_birth' => ['required', 'date_format:Y-m-d'],
+            ],
+            [
+                'name.required' => 'Nama pasien wajib dipilih.',
+                'date_birth.required' => 'Tanggal lahir wajib diisi.',
+                'date_birth.date_format' => 'Format tanggal lahir tidak valid.',
+            ],
+        );
+
+        $bookings = collect();
+        $searchError = null;
+
+        if ($validator->fails()) {
+            $searchError = implode(' ', $validator->errors()->all());
+        } else {
+            try {
+                $bookings = $this->medicalRecordSearch->findBookingsByPatient($name, $dateOfBirth);
+            } catch (QueryException $exception) {
+                report($exception);
+                $searchError = 'Terjadi kesalahan saat mengakses data booking. Silakan coba lagi.';
+            }
+        }
+
+        $formattedDateOfBirth = $dateOfBirth === ''
+            ? ''
+            : (Carbon::canBeCreatedFromFormat($dateOfBirth, 'Y-m-d')
+                ? Carbon::createFromFormat('Y-m-d', $dateOfBirth)->format('d-m-Y')
+                : $dateOfBirth);
+
+        return view('medical-record-search.results', [
+            'name' => $name,
+            'dateOfBirth' => $dateOfBirth,
+            'formattedDateOfBirth' => $formattedDateOfBirth,
+            'bookings' => $bookings,
+            'searchError' => $searchError,
+            'hasSearched' => $searchError === null,
         ]);
     }
 

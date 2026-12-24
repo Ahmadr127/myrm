@@ -7,6 +7,8 @@ use Illuminate\Support\Facades\Exceptions;
 beforeEach(function () {
     DB::statement("ATTACH DATABASE ':memory:' AS public");
     DB::statement('CREATE TABLE public.person (pid INTEGER PRIMARY KEY, name_real TEXT, name_family TEXT, date_birth DATE, old_rm TEXT)');
+    DB::statement('CREATE TABLE public.department (did INTEGER PRIMARY KEY, name_short TEXT, name_formal TEXT)');
+    DB::statement('CREATE TABLE public.perjanjian (peid INTEGER PRIMARY KEY, pid INTEGER, nama TEXT, date_birth DATE, tgl_janji DATETIME, did INTEGER, doctor_id INTEGER, dsid INTEGER, kode_booking TEXT)');
 });
 
 function insertPatientRecord(int $pid, string $nameReal, string $dateBirth, string $oldRm, ?string $nameFamily = null): void
@@ -20,8 +22,49 @@ function insertPatientRecord(int $pid, string $nameReal, string $dateBirth, stri
     ]);
 }
 
-it('renders the verification form at the root url', function () {
-    $this->get(route('home'))
+function insertDepartmentRecord(int $did, string $nameFormal, ?string $nameShort = null): void
+{
+    DB::table('public.department')->insert([
+        'did' => $did,
+        'name_short' => $nameShort ?? $nameFormal,
+        'name_formal' => $nameFormal,
+    ]);
+}
+
+/**
+ * @param  array<string, mixed>  $overrides
+ */
+function insertBookingRecord(array $overrides = []): void
+{
+    DB::table('public.perjanjian')->insert(array_merge([
+        'peid' => 1,
+        'pid' => 101,
+        'nama' => 'Budi Santoso',
+        'date_birth' => '1990-05-17',
+        'tgl_janji' => '2026-12-31 08:20:00',
+        'did' => 10,
+        'doctor_id' => -478,
+        'dsid' => 725,
+        'kode_booking' => '26M12ZNYA',
+    ], $overrides));
+}
+
+function seedBookingLookups(): void
+{
+    insertDepartmentRecord(10, 'POLI ANAK', 'KLINIK ANAK');
+    insertPatientRecord(-478, 'Agus Darajat, dr., Sp.A', '1980-01-01', '-');
+}
+
+it('redirects the root url to the cari-no-rm index', function () {
+    $this->get('/')
+        ->assertRedirect(route('medical-record-search.index'));
+
+    $this->get('/')
+        ->assertRedirect('/cari-no-rm');
+});
+
+it('renders the verification form at the cari-no-rm index', function () {
+    $this->get(route('medical-record-search.index'))
         ->assertOk()
         ->assertSee('Verifikasi Data')
         ->assertSee('Nama Pasien')
@@ -33,136 +76,272 @@ it('renders the verification form at the root url', function () {
         ->assertSee('name="name"', false)
         ->assertSee('Cari Data')
         ->assertSee('Masukkan tanggal lahir terlebih dahulu untuk mencari nama pasien.')
-        ->assertSee('action="'.route('home').'"', false)
+        ->assertSee('action="'.route('medical-record-search.results').'"', false)
         ->assertSeeInOrder(['for="date-birth"', 'for="patient-name"', 'type="submit"'], false)
         ->assertDontSee('data-reset-filter', false);
 });
 
-it('shows an icon-only reset filter button when a search has been submitted', function () {
-    $this->get(route('home', ['search' => '1']))
+it('shows an icon-only reset filter button when the form has filter values', function () {
+    $this->get(route('medical-record-search.index', [
+        'name' => 'Budi Santoso',
+        'date_birth' => '1990-05-17',
+    ]))
         ->assertOk()
         ->assertSee('data-reset-filter', false)
         ->assertSee('aria-label="Reset filter"', false)
         ->assertDontSee('>Reset<', false);
 });
 
-it('redirects the legacy medical record search url to the root page', function () {
-    $this->get('/cari-no-rm')
-        ->assertRedirect(route('home'));
-});
-
-it('finds a patient by name and birth date and displays the pid instead of the old medical record number', function () {
+it('shows booking details from the perjanjian table on the separate results page', function () {
+    seedBookingLookups();
     insertPatientRecord(101, 'Budi Santoso', '1990-05-17', 'RM-0001', 'KeluargaBudi');
+    insertBookingRecord([
+        'peid' => 1001,
+        'kode_booking' => '26M12ZNYA',
+        'tgl_janji' => '2026-12-31 08:20:00',
+    ]);
 
-    $this->get(route('home', [
-        'search' => '1',
+    $this->get(route('medical-record-search.results', [
         'name' => 'Budi Santoso',
         'date_birth' => '1990-05-17',
     ]))
         ->assertOk()
         ->assertSee('Hasil Pencarian')
-        ->assertSee('Budi Santoso')
-        ->assertSee('17-05-1990')
+        ->assertSee('No Booking')
+        ->assertSee('Dokter')
+        ->assertSee('Poli')
+        ->assertSee('Waktu Booking')
         ->assertSee('PID')
+        ->assertSee('26M12ZNYA')
+        ->assertSee('Agus Darajat, dr., Sp.A')
+        ->assertSee('POLI ANAK')
+        ->assertSee('31-12-2026 08:20')
         ->assertSeeText('101')
-        ->assertSee('data-pid="101"', false)
+        ->assertSee('data-peid="1001"', false)
         ->assertDontSee('No. RM')
         ->assertDontSee('RM-0001')
         ->assertDontSee('KeluargaBudi');
 });
 
-it('uses the birth date to distinguish patients with the same name', function (string $dateOfBirth, int $expectedPid, int $otherPid) {
-    insertPatientRecord(201, 'Siti Aminah', '1985-03-02', 'RM-A');
-    insertPatientRecord(202, 'Siti Aminah', '1992-11-21', 'RM-B');
+it('lists the latest booking first for the patient', function () {
+    seedBookingLookups();
+    insertPatientRecord(101, 'Budi Santoso', '1990-05-17', 'RM-0001');
+    insertBookingRecord([
+        'peid' => 1,
+        'kode_booking' => '26A01AAAA',
+        'tgl_janji' => '2026-01-10 09:00:00',
+    ]);
+    insertBookingRecord([
+        'peid' => 2,
+        'kode_booking' => '26B02BBBB',
+        'tgl_janji' => '2026-02-11 10:30:00',
+    ]);
 
-    $this->get(route('home', [
-        'search' => '1',
+    $this->get(route('medical-record-search.results', [
+        'name' => 'Budi Santoso',
+        'date_birth' => '1990-05-17',
+    ]))
+        ->assertOk()
+        ->assertSee('2 data ditemukan')
+        ->assertSeeInOrder(['26B02BBBB', '26A01AAAA']);
+});
+
+it('uses the birth date to distinguish patients with the same name', function (string $dateOfBirth, int $expectedPid, int $otherPid, string $expectedCode, string $otherCode) {
+    seedBookingLookups();
+    insertPatientRecord(7201, 'Siti Aminah', '1985-03-02', 'RM-A');
+    insertPatientRecord(7202, 'Siti Aminah', '1992-11-21', 'RM-B');
+    insertBookingRecord([
+        'peid' => 1,
+        'pid' => 7201,
+        'nama' => 'Siti Aminah',
+        'date_birth' => '1985-03-02',
+        'kode_booking' => 'BOOK-AAA',
+    ]);
+    insertBookingRecord([
+        'peid' => 2,
+        'pid' => 7202,
+        'nama' => 'Siti Aminah',
+        'date_birth' => '1992-11-21',
+        'kode_booking' => 'BOOK-BBB',
+    ]);
+
+    $this->get(route('medical-record-search.results', [
         'name' => 'Siti Aminah',
         'date_birth' => $dateOfBirth,
     ]))
         ->assertOk()
         ->assertSee('1 data ditemukan')
+        ->assertSee($expectedCode)
+        ->assertDontSee($otherCode)
         ->assertSeeText((string) $expectedPid)
         ->assertDontSeeText((string) $otherPid)
         ->assertDontSee('RM-A')
         ->assertDontSee('RM-B');
 })->with([
-    'first birth date' => ['1985-03-02', 201, 202],
-    'second birth date' => ['1992-11-21', 202, 201],
+    'first birth date' => ['1985-03-02', 7201, 7202, 'BOOK-AAA', 'BOOK-BBB'],
+    'second birth date' => ['1992-11-21', 7202, 7201, 'BOOK-BBB', 'BOOK-AAA'],
 ]);
 
-it('shows a not found message when no patient matches the name and birth date', function () {
-    insertPatientRecord(301, 'Budi Santoso', '1990-05-17', 'RM-0001');
+it('finds bookings linked by pid to a person with the searched identity', function () {
+    seedBookingLookups();
+    insertPatientRecord(64761, 'Wiwiek Sri Budiastuti', '1944-04-21', 'RM-1');
+    insertPatientRecord(900, 'Orang Lain', '1980-01-01', 'RM-2');
+    insertBookingRecord([
+        'peid' => 1,
+        'pid' => 64761,
+        'nama' => 'W Sri Budiastuti',
+        'date_birth' => '1944-04-21',
+        'kode_booking' => 'BOOK-WIWIEK',
+    ]);
+    insertBookingRecord([
+        'peid' => 2,
+        'pid' => 900,
+        'nama' => 'Orang Lain',
+        'date_birth' => '1980-01-01',
+        'kode_booking' => 'BOOK-OTHER',
+    ]);
 
-    $this->get(route('home', [
-        'search' => '1',
-        'name' => 'Budi Santoso',
-        'date_birth' => '1991-05-17',
+    $this->get(route('medical-record-search.results', [
+        'name' => 'Wiwiek Sri Budiastuti',
+        'date_birth' => '1944-04-21',
     ]))
         ->assertOk()
-        ->assertSee('Data pasien tidak ditemukan.')
-        ->assertDontSee('RM-0001');
+        ->assertSee('1 data ditemukan')
+        ->assertSee('BOOK-WIWIEK')
+        ->assertDontSee('BOOK-OTHER');
 });
 
-it('does not match patients by name_family', function () {
-    insertPatientRecord(302, 'Siti Aminah', '1990-05-17', 'RM-0002', 'Budi Santoso');
+it('finds a booking entered under the same name and birth date without a medical record number', function () {
+    seedBookingLookups();
+    insertBookingRecord([
+        'peid' => 1,
+        'pid' => 0,
+        'nama' => 'Rizka',
+        'date_birth' => '1999-05-03',
+        'kode_booking' => 'BOOK-NEW',
+    ]);
 
-    $this->get(route('home', [
-        'search' => '1',
+    $this->get(route('medical-record-search.results', [
+        'name' => 'Rizka',
+        'date_birth' => '1999-05-03',
+    ]))
+        ->assertOk()
+        ->assertSee('1 data ditemukan')
+        ->assertSee('BOOK-NEW');
+});
+
+it('shows placeholders when booking details are missing', function () {
+    seedBookingLookups();
+    insertBookingRecord([
+        'peid' => 1,
+        'kode_booking' => null,
+        'did' => 999,
+        'doctor_id' => 999,
+    ]);
+
+    $response = $this->get(route('medical-record-search.results', [
         'name' => 'Budi Santoso',
         'date_birth' => '1990-05-17',
     ]))
         ->assertOk()
-        ->assertSee('Data pasien tidak ditemukan.')
+        ->assertSee('1 data ditemukan');
+
+    $bookings = $response->viewData('bookings');
+
+    expect($bookings)->toHaveCount(1)
+        ->and($bookings->first()->kode_booking)->toBeNull()
+        ->and($bookings->first()->doctor_name)->toBeNull()
+        ->and($bookings->first()->poli)->toBeNull();
+});
+
+it('shows a not found message when no booking matches the name and birth date', function () {
+    seedBookingLookups();
+    insertPatientRecord(301, 'Budi Santoso', '1990-05-17', 'RM-0001');
+    insertBookingRecord([
+        'peid' => 1,
+        'pid' => 301,
+        'nama' => 'Budi Santoso',
+        'date_birth' => '1990-05-17',
+        'kode_booking' => 'BOOK-BUDI',
+    ]);
+
+    $this->get(route('medical-record-search.results', [
+        'name' => 'Budi Santoso',
+        'date_birth' => '1991-05-17',
+    ]))
+        ->assertOk()
+        ->assertSee('Data booking tidak ditemukan.')
+        ->assertDontSee('BOOK-BUDI')
+        ->assertDontSee('RM-0001');
+});
+
+it('does not match bookings by patient name_family', function () {
+    seedBookingLookups();
+    insertPatientRecord(302, 'Siti Aminah', '1990-05-17', 'RM-0002', 'Budi Santoso');
+    insertBookingRecord([
+        'peid' => 1,
+        'pid' => 302,
+        'nama' => 'Siti Aminah',
+        'date_birth' => '1990-05-17',
+        'kode_booking' => 'BOOK-SITI',
+    ]);
+
+    $this->get(route('medical-record-search.results', [
+        'name' => 'Budi Santoso',
+        'date_birth' => '1990-05-17',
+    ]))
+        ->assertOk()
+        ->assertSee('Data booking tidak ditemukan.')
+        ->assertDontSee('BOOK-SITI')
         ->assertDontSee('RM-0002');
 });
 
 it('requires a patient name and birth date when searching', function () {
-    $this->get(route('home', ['search' => '1']))
+    $this->get(route('medical-record-search.results'))
         ->assertOk()
         ->assertSee('Nama pasien wajib dipilih.')
         ->assertSee('Tanggal lahir wajib diisi.')
-        ->assertDontSee('Data pasien tidak ditemukan.');
+        ->assertDontSee('Data booking tidak ditemukan.');
 });
 
 it('rejects an invalid birth date format', function () {
-    insertPatientRecord(303, 'Budi Santoso', '1990-05-17', 'RM-0003');
+    seedBookingLookups();
+    insertBookingRecord(['kode_booking' => 'BOOK-BUDI']);
 
-    $this->get(route('home', [
-        'search' => '1',
+    $this->get(route('medical-record-search.results', [
         'name' => 'Budi Santoso',
         'date_birth' => '17-05-1990',
     ]))
         ->assertOk()
         ->assertSee('Format tanggal lahir tidak valid.')
-        ->assertDontSee('RM-0003');
+        ->assertDontSee('BOOK-BUDI');
 });
 
-it('escapes the submitted patient name when rendering the search page', function () {
+it('escapes the submitted patient name when rendering the results page', function () {
+    seedBookingLookups();
     $payload = '<script>alert(1)</script>';
 
-    $this->get(route('home', [
-        'search' => '1',
+    $this->get(route('medical-record-search.results', [
         'name' => $payload,
         'date_birth' => '1990-05-17',
     ]))
         ->assertOk()
-        ->assertSee('Data pasien tidak ditemukan.')
+        ->assertSee('Data booking tidak ditemukan.')
         ->assertSee(e($payload), false)
         ->assertDontSee($payload, false);
 });
 
 it('does not treat the submitted patient name as sql', function () {
-    insertPatientRecord(601, 'Budi Santoso', '1990-05-17', 'RM-0001');
+    seedBookingLookups();
+    insertBookingRecord(['kode_booking' => 'BOOK-BUDI']);
 
-    $this->get(route('home', [
-        'search' => '1',
+    $this->get(route('medical-record-search.results', [
         'name' => "Budi Santoso' OR '1'='1",
         'date_birth' => '1990-05-17',
     ]))
         ->assertOk()
-        ->assertSee('Data pasien tidak ditemukan.')
-        ->assertDontSee('RM-0001');
+        ->assertSee('Data booking tidak ditemukan.')
+        ->assertDontSee('BOOK-BUDI');
 });
 
 it('returns distinct patient names born on the given date that partially match name_real', function () {
@@ -254,20 +433,26 @@ it('limits patient name suggestions to twenty results', function () {
         ->assertJsonCount(20, 'data');
 });
 
-it('only runs select queries while searching for patients', function () {
+it('only runs select queries while searching for patients and bookings', function () {
+    seedBookingLookups();
     insertPatientRecord(501, 'Budi Santoso', '1990-05-17', 'RM-0001');
+    insertBookingRecord([
+        'peid' => 1,
+        'pid' => 501,
+        'kode_booking' => 'BOOK-501',
+    ]);
 
     $queries = [];
     DB::listen(function ($query) use (&$queries) {
         $queries[] = $query->sql;
     });
 
-    $this->get(route('home', [
-        'search' => '1',
+    $this->get(route('medical-record-search.results', [
         'name' => 'Budi Santoso',
         'date_birth' => '1990-05-17',
     ]))
         ->assertOk()
+        ->assertSee('BOOK-501')
         ->assertSeeText('501');
 
     $this->getJson(route('medical-record-search.patients', [
@@ -284,18 +469,17 @@ it('only runs select queries while searching for patients', function () {
     }
 });
 
-it('shows an error message when patient data cannot be retrieved', function () {
+it('shows an error message when booking data cannot be retrieved', function () {
     Exceptions::fake();
-    DB::statement('DROP TABLE public.person');
+    DB::statement('DROP TABLE public.perjanjian');
 
-    $this->get(route('home', [
-        'search' => '1',
+    $this->get(route('medical-record-search.results', [
         'name' => 'Budi Santoso',
         'date_birth' => '1990-05-17',
     ]))
         ->assertOk()
-        ->assertSee('Terjadi kesalahan saat mengakses data pasien. Silakan coba lagi.')
-        ->assertDontSee('Data pasien tidak ditemukan.');
+        ->assertSee('Terjadi kesalahan saat mengakses data booking. Silakan coba lagi.')
+        ->assertDontSee('Data booking tidak ditemukan.');
 
     Exceptions::assertReported(QueryException::class);
 });

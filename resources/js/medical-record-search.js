@@ -1,6 +1,6 @@
 const DEFAULT_HINT = 'Ketik sebagian nama pasien, lalu pilih dari daftar.';
 const WAITING_DATE_HINT = 'Masukkan tanggal lahir terlebih dahulu untuk mencari nama pasien.';
-const SELECTED_HINT = 'Nama pasien dipilih. Klik Cari Data untuk menampilkan PID.';
+const SELECTED_HINT = 'Nama pasien dipilih. Klik Cari Data untuk menampilkan data booking.';
 const REQUIRED_HINT = 'Silakan pilih nama pasien dari daftar.';
 
 const HINT_CLASSES = ['text-xs', 'leading-5', 'text-slate-500'];

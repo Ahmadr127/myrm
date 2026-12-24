@@ -8,7 +8,11 @@ use Illuminate\Support\Facades\DB;
 
 class MedicalRecordSearch
 {
-    private const TABLE = 'public.person';
+    private const PERSON_TABLE = 'public.person';
+
+    private const DEPARTMENT_TABLE = 'public.department';
+
+    private const BOOKING_TABLE = 'public.perjanjian';
 
     private const SUGGESTION_LIMIT = 20;
 
@@ -20,7 +24,7 @@ class MedicalRecordSearch
     public function suggestNames(string $search, string $dateOfBirth, int $limit = self::SUGGESTION_LIMIT): Collection
     {
         $query = DB::connection()
-            ->table(self::TABLE)
+            ->table(self::PERSON_TABLE)
             ->select('name_real')
             ->whereNotNull('name_real')
             ->where('name_real', '<>', '')
@@ -39,19 +43,40 @@ class MedicalRecordSearch
     }
 
     /**
-     * Find patients whose `name_real` and `date_birth` match the given identity.
+     * Find appointment bookings for a patient identified by name and birth date.
      *
-     * @return Collection<int, object{pid: mixed, name_real: string, date_birth: mixed}>
+     * A booking matches when the booking record itself carries the same name and birth
+     * date, or when its `pid` belongs to a person with that name and birth date.
+     *
+     * @return Collection<int, object{peid: mixed, kode_booking: ?string, pid: mixed, tgl_janji: mixed, poli: ?string, doctor_name: ?string}>
      */
-    public function findByNameAndBirthDate(string $name, string $dateOfBirth): Collection
+    public function findBookingsByPatient(string $name, string $dateOfBirth): Collection
     {
         return DB::connection()
-            ->table(self::TABLE)
-            ->select(['pid', 'name_real', 'date_birth'])
-            ->where('name_real', $name)
-            ->whereDate('date_birth', $dateOfBirth)
-            ->orderBy('name_real')
-            ->orderBy('pid')
+            ->table(self::BOOKING_TABLE.' as booking')
+            ->select([
+                'booking.peid',
+                'booking.kode_booking',
+                'booking.pid',
+                'booking.tgl_janji',
+                'department.name_formal as poli',
+                'doctor.name_real as doctor_name',
+            ])
+            ->leftJoin(self::DEPARTMENT_TABLE.' as department', 'department.did', '=', 'booking.did')
+            ->leftJoin(self::PERSON_TABLE.' as doctor', 'doctor.pid', '=', 'booking.doctor_id')
+            ->where(function (Builder $query) use ($name, $dateOfBirth) {
+                $query->where(function (Builder $query) use ($name, $dateOfBirth) {
+                    $query->where('booking.nama', $name)
+                        ->whereDate('booking.date_birth', $dateOfBirth);
+                })->orWhereIn('booking.pid', function (Builder $query) use ($name, $dateOfBirth) {
+                    $query->select('pid')
+                        ->from(self::PERSON_TABLE)
+                        ->where('name_real', $name)
+                        ->whereDate('date_birth', $dateOfBirth);
+                });
+            })
+            ->orderByDesc('booking.tgl_janji')
+            ->orderByDesc('booking.peid')
             ->get();
     }
 
