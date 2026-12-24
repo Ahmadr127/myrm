@@ -9,19 +9,9 @@
                     Hasil Pencarian
                 </h1>
 
-                @if ($name !== '' || $formattedDateOfBirth !== '')
-                    <p class="mt-1 text-sm text-slate-600">
-                        @if ($name !== '')
-                            Nama Pasien: <span class="font-medium text-slate-900">{{ $name }}</span>
-                        @endif
-                        @if ($name !== '' && $formattedDateOfBirth !== '')
-                            <span class="mx-1 text-slate-300" aria-hidden="true">&middot;</span>
-                        @endif
-                        @if ($formattedDateOfBirth !== '')
-                            Tanggal Lahir: <span class="font-medium text-slate-900">{{ $formattedDateOfBirth }}</span>
-                        @endif
-                    </p>
-                @endif
+                <p class="mt-1 text-sm text-slate-500">
+                    Data booking pasien sesuai identitas yang dipilih.
+                </p>
             </div>
 
             <a
@@ -35,7 +25,42 @@
             </a>
         </div>
 
-        <div class="mt-6 border-t border-slate-200 pt-5" aria-live="polite">
+        <dl class="mt-5 grid gap-4 rounded-xl border border-slate-200 p-4 sm:grid-cols-[2fr_1fr_1fr] sm:items-start sm:p-5">
+            <div class="min-w-0">
+                <dt class="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
+                    Nama Pasien
+                </dt>
+                <dd class="mt-1 text-sm font-semibold break-words text-slate-900 sm:text-base">
+                    {{ $name !== '' ? $name : '-' }}
+                </dd>
+            </div>
+
+            <div>
+                <dt class="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
+                    Tanggal Lahir
+                </dt>
+                <dd class="mt-1 text-sm font-semibold whitespace-nowrap text-slate-900 sm:text-base">
+                    {{ $formattedDateOfBirth !== '' ? $formattedDateOfBirth : '-' }}
+                </dd>
+            </div>
+
+            <div>
+                <dt class="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
+                    no. RM
+                </dt>
+                    @forelse ($patientIds as $patientId)
+                        <span class="inline-flex items-center font-mono text-sm font-semibold text-slate-900">
+                            {{ $patientId }}
+                        </span>
+                    @empty
+                        <span class="inline-flex items-center text-sm font-semibold text-slate-400">-</span>
+                    @endforelse
+                {{-- <dd class="mt-1 flex flex-wrap gap-1.5">
+                </dd> --}}
+            </div>
+        </dl>
+
+        <div class="mt-5 border-t border-slate-200 pt-5" aria-live="polite">
             @if ($searchError)
                 <div role="alert" class="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm leading-5 text-red-700">
                     {{ $searchError }}
@@ -62,7 +87,6 @@
                                 <th scope="col" class="px-3 py-2.5 font-semibold">Dokter</th>
                                 <th scope="col" class="px-3 py-2.5 font-semibold">Poli</th>
                                 <th scope="col" class="px-3 py-2.5 font-semibold">Waktu Booking</th>
-                                <th scope="col" class="px-3 py-2.5 font-semibold">PID</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-200">
@@ -87,9 +111,6 @@
                                     </td>
                                     <td class="px-3 py-2.5 whitespace-nowrap text-slate-600">
                                         {{ $bookingTime !== '' ? $bookingTime : '-' }}
-                                    </td>
-                                    <td class="px-3 py-2.5 whitespace-nowrap font-mono text-sm font-semibold text-slate-900">
-                                        {{ $booking->pid ?? '-' }}
                                     </td>
                                 </tr>
                             @endforeach

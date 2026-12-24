@@ -52,12 +52,14 @@ class MedicalRecordSearchController extends Controller
         );
 
         $bookings = collect();
+        $patientIds = collect();
         $searchError = null;
 
         if ($validator->fails()) {
             $searchError = implode(' ', $validator->errors()->all());
         } else {
             try {
+                $patientIds = $this->medicalRecordSearch->findPatientIdsByNameAndBirthDate($name, $dateOfBirth);
                 $bookings = $this->medicalRecordSearch->findBookingsByPatient($name, $dateOfBirth);
             } catch (QueryException $exception) {
                 report($exception);
@@ -75,6 +77,7 @@ class MedicalRecordSearchController extends Controller
             'name' => $name,
             'dateOfBirth' => $dateOfBirth,
             'formattedDateOfBirth' => $formattedDateOfBirth,
+            'patientIds' => $patientIds,
             'bookings' => $bookings,
             'searchError' => $searchError,
             'hasSearched' => $searchError === null,

@@ -43,12 +43,29 @@ class MedicalRecordSearch
     }
 
     /**
+     * Find distinct patient pids whose `name_real` and `date_birth` match the given identity.
+     *
+     * @return Collection<int, mixed>
+     */
+    public function findPatientIdsByNameAndBirthDate(string $name, string $dateOfBirth): Collection
+    {
+        return DB::connection()
+            ->table(self::PERSON_TABLE)
+            ->select('pid')
+            ->where('name_real', $name)
+            ->whereDate('date_birth', $dateOfBirth)
+            ->distinct()
+            ->orderBy('pid')
+            ->pluck('pid');
+    }
+
+    /**
      * Find appointment bookings for a patient identified by name and birth date.
      *
      * A booking matches when the booking record itself carries the same name and birth
      * date, or when its `pid` belongs to a person with that name and birth date.
      *
-     * @return Collection<int, object{peid: mixed, kode_booking: ?string, pid: mixed, tgl_janji: mixed, poli: ?string, doctor_name: ?string}>
+     * @return Collection<int, object{peid: mixed, kode_booking: ?string, tgl_janji: mixed, poli: ?string, doctor_name: ?string}>
      */
     public function findBookingsByPatient(string $name, string $dateOfBirth): Collection
     {
@@ -57,7 +74,6 @@ class MedicalRecordSearch
             ->select([
                 'booking.peid',
                 'booking.kode_booking',
-                'booking.pid',
                 'booking.tgl_janji',
                 'department.name_formal as poli',
                 'doctor.name_real as doctor_name',

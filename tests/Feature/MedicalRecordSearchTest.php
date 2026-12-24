@@ -101,7 +101,7 @@ it('shows booking details from the perjanjian table on the separate results page
         'tgl_janji' => '2026-12-31 08:20:00',
     ]);
 
-    $this->get(route('medical-record-search.results', [
+    $response = $this->get(route('medical-record-search.results', [
         'name' => 'Budi Santoso',
         'date_birth' => '1990-05-17',
     ]))
@@ -111,16 +111,26 @@ it('shows booking details from the perjanjian table on the separate results page
         ->assertSee('Dokter')
         ->assertSee('Poli')
         ->assertSee('Waktu Booking')
-        ->assertSee('PID')
-        ->assertSee('26M12ZNYA')
-        ->assertSee('Agus Darajat, dr., Sp.A')
-        ->assertSee('POLI ANAK')
-        ->assertSee('31-12-2026 08:20')
-        ->assertSeeText('101')
+        ->assertSeeInOrder([
+            'Nama Pasien',
+            'Budi Santoso',
+            'Tanggal Lahir',
+            '17-05-1990',
+            'PID',
+            '101',
+            'No Booking',
+            '26M12ZNYA',
+            'Agus Darajat, dr., Sp.A',
+            'POLI ANAK',
+            '31-12-2026 08:20',
+        ])
         ->assertSee('data-peid="1001"', false)
+        ->assertDontSee('<th scope="col" class="px-3 py-2.5 font-semibold">PID</th>', false)
         ->assertDontSee('No. RM')
         ->assertDontSee('RM-0001')
         ->assertDontSee('KeluargaBudi');
+
+    expect(substr_count($response->getContent(), 'PID'))->toBe(1);
 });
 
 it('lists the latest booking first for the patient', function () {
@@ -208,7 +218,50 @@ it('finds bookings linked by pid to a person with the searched identity', functi
         ->assertOk()
         ->assertSee('1 data ditemukan')
         ->assertSee('BOOK-WIWIEK')
+        ->assertSeeText('64761')
         ->assertDontSee('BOOK-OTHER');
+});
+
+it('displays the patient pid from the person table instead of the booking pid', function () {
+    seedBookingLookups();
+    insertPatientRecord(555, 'Rizka', '1999-05-03', 'RM-1');
+    insertBookingRecord([
+        'peid' => 1,
+        'pid' => 0,
+        'nama' => 'Rizka',
+        'date_birth' => '1999-05-03',
+        'kode_booking' => 'BOOK-NEW',
+    ]);
+
+    $this->get(route('medical-record-search.results', [
+        'name' => 'Rizka',
+        'date_birth' => '1999-05-03',
+    ]))
+        ->assertOk()
+        ->assertSeeInOrder(['Rizka', 'Tanggal Lahir', '03-05-1999', 'PID', '555'])
+        ->assertSee('BOOK-NEW')
+        ->assertViewHas('patientIds', fn ($patientIds) => $patientIds->map(fn ($id) => (int) $id)->all() === [555]);
+});
+
+it('displays every matching pid from the person table', function () {
+    seedBookingLookups();
+    insertPatientRecord(8393, 'Ir. H. Muhammad Hidayat A., Tn', '1960-12-19', 'RM-1');
+    insertPatientRecord(20210, 'Ir. H. Muhammad Hidayat A., Tn', '1960-12-19', 'RM-2');
+    insertBookingRecord([
+        'peid' => 1,
+        'pid' => 8393,
+        'nama' => 'Ir. H. Muhammad Hidayat A., Tn',
+        'date_birth' => '1960-12-19',
+        'kode_booking' => 'BOOK-HIDAYAT',
+    ]);
+
+    $this->get(route('medical-record-search.results', [
+        'name' => 'Ir. H. Muhammad Hidayat A., Tn',
+        'date_birth' => '1960-12-19',
+    ]))
+        ->assertOk()
+        ->assertSeeInOrder(['PID', '8393', '20210'])
+        ->assertSee('BOOK-HIDAYAT');
 });
 
 it('finds a booking entered under the same name and birth date without a medical record number', function () {
