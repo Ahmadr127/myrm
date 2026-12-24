@@ -116,7 +116,7 @@ it('shows booking details from the perjanjian table on the separate results page
             'Budi Santoso',
             'Tanggal Lahir',
             '17-05-1990',
-            'PID',
+            'no. RM',
             '101',
             'No Booking',
             '26M12ZNYA',
@@ -125,12 +125,12 @@ it('shows booking details from the perjanjian table on the separate results page
             '31-12-2026 08:20',
         ])
         ->assertSee('data-peid="1001"', false)
-        ->assertDontSee('<th scope="col" class="px-3 py-2.5 font-semibold">PID</th>', false)
+        ->assertDontSee('<th scope="col" class="px-3 py-2.5 font-semibold">no. RM</th>', false)
         ->assertDontSee('No. RM')
         ->assertDontSee('RM-0001')
         ->assertDontSee('KeluargaBudi');
 
-    expect(substr_count($response->getContent(), 'PID'))->toBe(1);
+    expect(substr_count($response->getContent(), 'no. RM'))->toBe(1);
 });
 
 it('lists the latest booking first for the patient', function () {
@@ -238,7 +238,7 @@ it('displays the patient pid from the person table instead of the booking pid', 
         'date_birth' => '1999-05-03',
     ]))
         ->assertOk()
-        ->assertSeeInOrder(['Rizka', 'Tanggal Lahir', '03-05-1999', 'PID', '555'])
+        ->assertSeeInOrder(['Rizka', 'Tanggal Lahir', '03-05-1999', 'no. RM', '555'])
         ->assertSee('BOOK-NEW')
         ->assertViewHas('patientIds', fn ($patientIds) => $patientIds->map(fn ($id) => (int) $id)->all() === [555]);
 });
@@ -260,7 +260,7 @@ it('displays every matching pid from the person table', function () {
         'date_birth' => '1960-12-19',
     ]))
         ->assertOk()
-        ->assertSeeInOrder(['PID', '8393', '20210'])
+        ->assertSeeInOrder(['no. RM', '8393', '20210'])
         ->assertSee('BOOK-HIDAYAT');
 });
 

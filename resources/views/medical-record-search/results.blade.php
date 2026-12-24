@@ -48,15 +48,13 @@
                 <dt class="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
                     no. RM
                 </dt>
+                <dd class="mt-1 flex flex-wrap gap-x-2 gap-y-1 text-sm font-semibold break-words text-slate-900 sm:text-base">
                     @forelse ($patientIds as $patientId)
-                        <span class="inline-flex items-center font-mono text-sm font-semibold text-slate-900">
-                            {{ $patientId }}
-                        </span>
+                        <span>{{ $patientId }}</span>
                     @empty
-                        <span class="inline-flex items-center text-sm font-semibold text-slate-400">-</span>
+                        <span class="text-slate-400">-</span>
                     @endforelse
-                {{-- <dd class="mt-1 flex flex-wrap gap-1.5">
-                </dd> --}}
+                </dd>
             </div>
         </dl>
 
