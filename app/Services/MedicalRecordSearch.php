@@ -14,18 +14,16 @@ class MedicalRecordSearch
 
     private const BOOKING_TABLE = 'public.perjanjian';
 
+    private const BACKUP_BOOKING_TABLE = 'public.perjanjian_for_backup';
+
     private const SUGGESTION_LIMIT = 20;
 
-    /**
-     * Find distinct patient names born on the given date whose `name_real` partially matches the search term.
-     *
-     * @return Collection<int, string>
-     */
     public function suggestNames(string $search, string $dateOfBirth, int $limit = self::SUGGESTION_LIMIT): Collection
     {
         $query = DB::connection()
             ->table(self::PERSON_TABLE)
             ->select('name_real')
+            ->where('pid', '>=', 0)
             ->whereNotNull('name_real')
             ->where('name_real', '<>', '')
             ->whereDate('date_birth', $dateOfBirth)
@@ -42,16 +40,12 @@ class MedicalRecordSearch
         return $query->pluck('name_real');
     }
 
-    /**
-     * Find distinct patient pids whose `name_real` and `date_birth` match the given identity.
-     *
-     * @return Collection<int, mixed>
-     */
     public function findPatientIdsByNameAndBirthDate(string $name, string $dateOfBirth): Collection
     {
         return DB::connection()
             ->table(self::PERSON_TABLE)
             ->select('pid')
+            ->where('pid', '>=', 0)
             ->where('name_real', $name)
             ->whereDate('date_birth', $dateOfBirth)
             ->distinct()
@@ -59,18 +53,26 @@ class MedicalRecordSearch
             ->pluck('pid');
     }
 
-    /**
-     * Find appointment bookings for a patient identified by name and birth date.
-     *
-     * A booking matches when the booking record itself carries the same name and birth
-     * date, or when its `pid` belongs to a person with that name and birth date.
-     *
-     * @return Collection<int, object{peid: mixed, kode_booking: ?string, tgl_janji: mixed, poli: ?string, doctor_name: ?string}>
-     */
     public function findBookingsByPatient(string $name, string $dateOfBirth): Collection
     {
+        $activeBookings = $this->bookingDetailsQuery(self::BOOKING_TABLE, $name, $dateOfBirth)
+            ->whereRaw('booking.tgl_janji >= CURRENT_DATE');
+
+        $registeredBookings = $this->bookingDetailsQuery(self::BACKUP_BOOKING_TABLE, $name, $dateOfBirth)
+            ->whereRaw("LOWER(COALESCE(booking.delete_note, '')) = 'registered'")
+            ->whereRaw('booking.tgl_janji >= CURRENT_DATE');
+
+        return $activeBookings
+            ->unionAll($registeredBookings)
+            ->orderByDesc('tgl_janji')
+            ->orderByDesc('peid')
+            ->get();
+    }
+
+    private function bookingDetailsQuery(string $table, string $name, string $dateOfBirth): Builder
+    {
         return DB::connection()
-            ->table(self::BOOKING_TABLE.' as booking')
+            ->table($table.' as booking')
             ->select([
                 'booking.peid',
                 'booking.kode_booking',
@@ -80,6 +82,7 @@ class MedicalRecordSearch
             ])
             ->leftJoin(self::DEPARTMENT_TABLE.' as department', 'department.did', '=', 'booking.did')
             ->leftJoin(self::PERSON_TABLE.' as doctor', 'doctor.pid', '=', 'booking.doctor_id')
+            ->where('booking.pid', '>=', 0)
             ->where(function (Builder $query) use ($name, $dateOfBirth) {
                 $query->where(function (Builder $query) use ($name, $dateOfBirth) {
                     $query->where('booking.nama', $name)
@@ -87,13 +90,11 @@ class MedicalRecordSearch
                 })->orWhereIn('booking.pid', function (Builder $query) use ($name, $dateOfBirth) {
                     $query->select('pid')
                         ->from(self::PERSON_TABLE)
+                        ->where('pid', '>=', 0)
                         ->where('name_real', $name)
                         ->whereDate('date_birth', $dateOfBirth);
                 });
-            })
-            ->orderByDesc('booking.tgl_janji')
-            ->orderByDesc('booking.peid')
-            ->get();
+            });
     }
 
     private function whereNameContains(Builder $query, string $search): void

@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 
@@ -9,6 +10,7 @@ beforeEach(function () {
     DB::statement('CREATE TABLE public.person (pid INTEGER PRIMARY KEY, name_real TEXT, name_family TEXT, date_birth DATE, old_rm TEXT)');
     DB::statement('CREATE TABLE public.department (did INTEGER PRIMARY KEY, name_short TEXT, name_formal TEXT)');
     DB::statement('CREATE TABLE public.perjanjian (peid INTEGER PRIMARY KEY, pid INTEGER, nama TEXT, date_birth DATE, tgl_janji DATETIME, did INTEGER, doctor_id INTEGER, dsid INTEGER, kode_booking TEXT)');
+    DB::statement('CREATE TABLE public.perjanjian_for_backup (peid INTEGER PRIMARY KEY, pid INTEGER, nama TEXT, date_birth DATE, tgl_janji DATETIME, did INTEGER, doctor_id INTEGER, dsid INTEGER, kode_booking TEXT, delete_note TEXT)');
 });
 
 function insertPatientRecord(int $pid, string $nameReal, string $dateBirth, string $oldRm, ?string $nameFamily = null): void
@@ -31,6 +33,11 @@ function insertDepartmentRecord(int $did, string $nameFormal, ?string $nameShort
     ]);
 }
 
+function bookingDateTime(int $daysFromToday, string $time = '08:20:00'): string
+{
+    return now()->addDays($daysFromToday)->toDateString().' '.$time;
+}
+
 /**
  * @param  array<string, mixed>  $overrides
  */
@@ -41,11 +48,27 @@ function insertBookingRecord(array $overrides = []): void
         'pid' => 101,
         'nama' => 'Budi Santoso',
         'date_birth' => '1990-05-17',
-        'tgl_janji' => '2026-12-31 08:20:00',
+        'tgl_janji' => bookingDateTime(7),
         'did' => 10,
         'doctor_id' => -478,
         'dsid' => 725,
         'kode_booking' => '26M12ZNYA',
+    ], $overrides));
+}
+
+function insertBackupBookingRecord(array $overrides = []): void
+{
+    DB::table('public.perjanjian_for_backup')->insert(array_merge([
+        'peid' => 1,
+        'pid' => 101,
+        'nama' => 'Budi Santoso',
+        'date_birth' => '1990-05-17',
+        'tgl_janji' => bookingDateTime(0),
+        'did' => 10,
+        'doctor_id' => -478,
+        'dsid' => 725,
+        'kode_booking' => '26M12ZNYA',
+        'delete_note' => 'registered',
     ], $overrides));
 }
 
@@ -95,10 +118,11 @@ it('shows an icon-only reset filter button when the form has filter values', fun
 it('shows booking details from the perjanjian table on the separate results page', function () {
     seedBookingLookups();
     insertPatientRecord(101, 'Budi Santoso', '1990-05-17', 'RM-0001', 'KeluargaBudi');
+    $bookingDateTime = bookingDateTime(7);
     insertBookingRecord([
         'peid' => 1001,
         'kode_booking' => '26M12ZNYA',
-        'tgl_janji' => '2026-12-31 08:20:00',
+        'tgl_janji' => $bookingDateTime,
     ]);
 
     $response = $this->get(route('medical-record-search.results', [
@@ -122,7 +146,7 @@ it('shows booking details from the perjanjian table on the separate results page
             '26M12ZNYA',
             'Agus Darajat, dr., Sp.A',
             'POLI ANAK',
-            '31-12-2026 08:20',
+            Carbon::parse($bookingDateTime)->format('d-m-Y H:i'),
         ])
         ->assertSee('data-peid="1001"', false)
         ->assertDontSee('<th scope="col" class="px-3 py-2.5 font-semibold">no. RM</th>', false)
@@ -139,12 +163,12 @@ it('lists the latest booking first for the patient', function () {
     insertBookingRecord([
         'peid' => 1,
         'kode_booking' => '26A01AAAA',
-        'tgl_janji' => '2026-01-10 09:00:00',
+        'tgl_janji' => bookingDateTime(7),
     ]);
     insertBookingRecord([
         'peid' => 2,
         'kode_booking' => '26B02BBBB',
-        'tgl_janji' => '2026-02-11 10:30:00',
+        'tgl_janji' => bookingDateTime(14, '10:30:00'),
     ]);
 
     $this->get(route('medical-record-search.results', [
@@ -154,6 +178,83 @@ it('lists the latest booking first for the patient', function () {
         ->assertOk()
         ->assertSee('2 data ditemukan')
         ->assertSeeInOrder(['26B02BBBB', '26A01AAAA']);
+});
+
+it('only shows bookings that have not been used and have not expired', function () {
+    seedBookingLookups();
+    insertPatientRecord(101, 'Budi Santoso', '1990-05-17', 'RM-0001');
+    insertBookingRecord([
+        'peid' => 1,
+        'kode_booking' => 'BOOK-EXPIRED',
+        'tgl_janji' => bookingDateTime(-1),
+    ]);
+    insertBookingRecord([
+        'peid' => 2,
+        'kode_booking' => 'BOOK-TODAY',
+        'tgl_janji' => bookingDateTime(0),
+    ]);
+    insertBookingRecord([
+        'peid' => 3,
+        'kode_booking' => 'BOOK-UPCOMING',
+        'tgl_janji' => bookingDateTime(7),
+    ]);
+
+    $this->get(route('medical-record-search.results', [
+        'name' => 'Budi Santoso',
+        'date_birth' => '1990-05-17',
+    ]))
+        ->assertOk()
+        ->assertSee('2 data ditemukan')
+        ->assertSeeInOrder(['BOOK-UPCOMING', 'BOOK-TODAY'])
+        ->assertDontSee('BOOK-EXPIRED');
+});
+
+it('shows today and upcoming registered bookings from the backup table but not past or cancelled ones', function () {
+    seedBookingLookups();
+    insertPatientRecord(101, 'Budi Santoso', '1990-05-17', 'RM-0001');
+    insertBackupBookingRecord([
+        'peid' => 11,
+        'kode_booking' => 'BOOK-REGISTERED-TODAY',
+        'tgl_janji' => bookingDateTime(0, '14:18:00'),
+        'delete_note' => 'registered',
+    ]);
+    insertBackupBookingRecord([
+        'peid' => 12,
+        'kode_booking' => 'BOOK-REGISTERED-UPCOMING',
+        'tgl_janji' => bookingDateTime(3),
+        'delete_note' => 'registered',
+    ]);
+    insertBackupBookingRecord([
+        'peid' => 13,
+        'kode_booking' => 'BOOK-REGISTERED-PAST',
+        'tgl_janji' => bookingDateTime(-1),
+        'delete_note' => 'registered',
+    ]);
+    insertBackupBookingRecord([
+        'peid' => 14,
+        'kode_booking' => 'BOOK-CANCELLED-TODAY',
+        'tgl_janji' => bookingDateTime(0),
+        'delete_note' => 'batal',
+    ]);
+    insertBookingRecord([
+        'peid' => 15,
+        'kode_booking' => 'BOOK-ACTIVE-UPCOMING',
+        'tgl_janji' => bookingDateTime(1),
+    ]);
+
+    $this->get(route('medical-record-search.results', [
+        'name' => 'Budi Santoso',
+        'date_birth' => '1990-05-17',
+    ]))
+        ->assertOk()
+        ->assertSee('3 data ditemukan')
+        ->assertSeeInOrder([
+            'BOOK-REGISTERED-UPCOMING',
+            'BOOK-ACTIVE-UPCOMING',
+            'BOOK-REGISTERED-TODAY',
+        ])
+        ->assertDontSee('BOOK-REGISTERED-PAST')
+        ->assertDontSee('BOOK-CANCELLED-TODAY');
 });
 
 it('uses the birth date to distinguish patients with the same name', function (string $dateOfBirth, int $expectedPid, int $otherPid, string $expectedCode, string $otherCode) {
@@ -262,6 +363,64 @@ it('displays every matching pid from the person table', function () {
         ->assertOk()
         ->assertSeeInOrder(['no. RM', '8393', '20210'])
         ->assertSee('BOOK-HIDAYAT');
+});
+
+it('excludes negative patient pids from suggestions and medical record numbers', function () {
+    seedBookingLookups();
+    insertPatientRecord(-756, 'Budi Santoso', '1990-05-17', '-');
+    insertPatientRecord(101, 'Budi Santoso', '1990-05-17', 'RM-0001');
+    insertPatientRecord(-900, 'Dokter Staf', '1980-01-01', '-');
+    insertBookingRecord([
+        'peid' => 1,
+        'pid' => 101,
+        'kode_booking' => 'BOOK-BUDI',
+        'tgl_janji' => bookingDateTime(7),
+    ]);
+
+    $this->get(route('medical-record-search.results', [
+        'name' => 'Budi Santoso',
+        'date_birth' => '1990-05-17',
+    ]))
+        ->assertOk()
+        ->assertSeeInOrder(['no. RM', '101'])
+        ->assertSee('BOOK-BUDI')
+        ->assertViewHas('patientIds', fn ($patientIds) => $patientIds->map(fn ($id) => (int) $id)->all() === [101]);
+
+    $this->getJson(route('medical-record-search.patients', [
+        'q' => 'budi',
+        'date_birth' => '1990-05-17',
+    ]))
+        ->assertOk()
+        ->assertExactJson(['data' => ['Budi Santoso']]);
+
+    $this->getJson(route('medical-record-search.patients', [
+        'q' => 'dokter',
+        'date_birth' => '1980-01-01',
+    ]))
+        ->assertOk()
+        ->assertExactJson(['data' => []]);
+});
+
+it('excludes bookings whose pid is negative', function () {
+    seedBookingLookups();
+    insertPatientRecord(-756, 'Budi Santoso', '1990-05-17', '-');
+    insertBookingRecord([
+        'peid' => 1,
+        'pid' => -756,
+        'nama' => 'Budi Santoso',
+        'date_birth' => '1990-05-17',
+        'kode_booking' => 'BOOK-NEGATIVE-PID',
+        'tgl_janji' => bookingDateTime(7),
+    ]);
+
+    $this->get(route('medical-record-search.results', [
+        'name' => 'Budi Santoso',
+        'date_birth' => '1990-05-17',
+    ]))
+        ->assertOk()
+        ->assertSee('Data booking tidak ditemukan.')
+        ->assertDontSee('BOOK-NEGATIVE-PID')
+        ->assertViewHas('bookings', fn ($bookings) => $bookings->isEmpty());
 });
 
 it('finds a booking entered under the same name and birth date without a medical record number', function () {
