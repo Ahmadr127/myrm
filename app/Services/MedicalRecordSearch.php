@@ -14,8 +14,6 @@ class MedicalRecordSearch
 
     private const BOOKING_TABLE = 'public.perjanjian';
 
-    private const BACKUP_BOOKING_TABLE = 'public.perjanjian_for_backup';
-
     private const SUGGESTION_LIMIT = 20;
 
     public function suggestNames(string $search, string $dateOfBirth, int $limit = self::SUGGESTION_LIMIT): Collection
@@ -55,24 +53,8 @@ class MedicalRecordSearch
 
     public function findBookingsByPatient(string $name, string $dateOfBirth): Collection
     {
-        $activeBookings = $this->bookingDetailsQuery(self::BOOKING_TABLE, $name, $dateOfBirth)
-            ->whereRaw('booking.tgl_janji >= CURRENT_DATE');
-
-        $registeredBookings = $this->bookingDetailsQuery(self::BACKUP_BOOKING_TABLE, $name, $dateOfBirth)
-            ->whereRaw("LOWER(COALESCE(booking.delete_note, '')) = 'registered'")
-            ->whereRaw('booking.tgl_janji >= CURRENT_DATE');
-
-        return $activeBookings
-            ->unionAll($registeredBookings)
-            ->orderByDesc('tgl_janji')
-            ->orderByDesc('peid')
-            ->get();
-    }
-
-    private function bookingDetailsQuery(string $table, string $name, string $dateOfBirth): Builder
-    {
         return DB::connection()
-            ->table($table.' as booking')
+            ->table(self::BOOKING_TABLE.' as booking')
             ->select([
                 'booking.peid',
                 'booking.kode_booking',
@@ -94,7 +76,11 @@ class MedicalRecordSearch
                         ->where('name_real', $name)
                         ->whereDate('date_birth', $dateOfBirth);
                 });
-            });
+            })
+            ->whereRaw('booking.tgl_janji >= CURRENT_DATE')
+            ->orderByDesc('booking.tgl_janji')
+            ->orderByDesc('booking.peid')
+            ->get();
     }
 
     private function whereNameContains(Builder $query, string $search): void

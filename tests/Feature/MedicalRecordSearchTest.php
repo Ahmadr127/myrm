@@ -209,7 +209,7 @@ it('only shows bookings that have not been used and have not expired', function 
         ->assertDontSee('BOOK-EXPIRED');
 });
 
-it('shows today and upcoming registered bookings from the backup table but not past or cancelled ones', function () {
+it('only uses the perjanjian table and ignores backup bookings', function () {
     seedBookingLookups();
     insertPatientRecord(101, 'Budi Santoso', '1990-05-17', 'RM-0001');
     insertBackupBookingRecord([
@@ -224,18 +224,6 @@ it('shows today and upcoming registered bookings from the backup table but not p
         'tgl_janji' => bookingDateTime(3),
         'delete_note' => 'registered',
     ]);
-    insertBackupBookingRecord([
-        'peid' => 13,
-        'kode_booking' => 'BOOK-REGISTERED-PAST',
-        'tgl_janji' => bookingDateTime(-1),
-        'delete_note' => 'registered',
-    ]);
-    insertBackupBookingRecord([
-        'peid' => 14,
-        'kode_booking' => 'BOOK-CANCELLED-TODAY',
-        'tgl_janji' => bookingDateTime(0),
-        'delete_note' => 'batal',
-    ]);
     insertBookingRecord([
         'peid' => 15,
         'kode_booking' => 'BOOK-ACTIVE-UPCOMING',
@@ -247,14 +235,10 @@ it('shows today and upcoming registered bookings from the backup table but not p
         'date_birth' => '1990-05-17',
     ]))
         ->assertOk()
-        ->assertSee('3 data ditemukan')
-        ->assertSeeInOrder([
-            'BOOK-REGISTERED-UPCOMING',
-            'BOOK-ACTIVE-UPCOMING',
-            'BOOK-REGISTERED-TODAY',
-        ])
-        ->assertDontSee('BOOK-REGISTERED-PAST')
-        ->assertDontSee('BOOK-CANCELLED-TODAY');
+        ->assertSee('1 data ditemukan')
+        ->assertSee('BOOK-ACTIVE-UPCOMING')
+        ->assertDontSee('BOOK-REGISTERED-TODAY')
+        ->assertDontSee('BOOK-REGISTERED-UPCOMING');
 });
 
 it('uses the birth date to distinguish patients with the same name', function (string $dateOfBirth, int $expectedPid, int $otherPid, string $expectedCode, string $otherCode) {

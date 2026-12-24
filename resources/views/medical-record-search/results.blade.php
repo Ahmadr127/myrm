@@ -10,7 +10,7 @@
                 </h1>
 
                 <p class="mt-1 text-sm text-slate-500">
-                    Data booking pasien untuk hari ini dan mendatang.
+                    Data booking aktif pasien untuk hari ini dan mendatang.
                 </p>
             </div>
 
