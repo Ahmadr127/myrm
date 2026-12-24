@@ -1,16 +1,19 @@
 # myrm
 
-Aplikasi pencarian data booking pasien RS AZRA.
+Aplikasi untuk mencari data booking pasien di RS AZRA.
 
-## Query pencarian booking
+## Cara kerja pencarian booking
 
-Query berikut adalah padanan SQL dari `MedicalRecordSearch::findBookingsByPatient()` yang hanya menggunakan tabel `public.perjanjian`:
 
-- Hanya mengambil booking aktif dari `public.perjanjian` (tidak mengambil dari `perjanjian_for_backup`).
-- Hanya booking untuk **hari ini dan mendatang** (`tgl_janji >= CURRENT_DATE`).
-- Hanya booking dengan `pid >= 0` (PID negatif dikecualikan).
-- Booking cocok jika `nama + date_birth` sama dengan input, atau `pid`-nya termasuk PID di `public.person` dengan `name_real + date_birth` yang sama.
-- Diurutkan dari jadwal terbaru.
+Aturan pencariannya:
+
+- Hanya booking dengan `pid >= 0` (PID negatif tidak diikutsertakan).
+- Booking dianggap cocok jika **nama dan tanggal lahir** di data booking sama dengan yang dicari, atau **PID booking** terdaftar di tabel `person` dengan nama dan tanggal lahir yang sama.
+- Nama poli diambil dari `department.name_formal`.
+- Nama dokter diambil dari `person.name_real`.
+- Hasil diurutkan dari jadwal yang paling baru.
+
+### Query SQL
 
 ```sql
 SELECT
@@ -37,12 +40,17 @@ WHERE b.pid >= 0
 ORDER BY b.tgl_janji DESC, b.peid DESC;
 ```
 
-Parameter:
+Keterangan penulisan:
 
-- `:name` → nama pasien (`name_real`)
-- `:date_birth` → tanggal lahir pasien dengan format `YYYY-MM-DD`
+- `b` adalah nama singkat (alias) untuk tabel `public.perjanjian`, supaya penulisan kolom cukup `b.peid`, `b.tgl_janji`, dan seterusnya. `b.peid` sama artinya dengan `perjanjian.peid`.
+- `d` adalah alias untuk tabel `public.department`.
+- `doc` adalah alias untuk tabel `public.person` yang berisi data dokter.
+- `:name` diisi nama pasien (`name_real`).
+- `:date_birth` diisi tanggal lahir pasien dengan format `YYYY-MM-DD` (contoh: `1985-05-01`).
 
-## Query no. RM pasien
+## Mengambil no. RM pasien
+
+Query ini dipakai untuk menampilkan daftar no. RM pasien sesuai nama dan tanggal lahir yang dicari:
 
 ```sql
 SELECT DISTINCT pid
